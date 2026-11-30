@@ -2,7 +2,7 @@
 
 *OpenAI-style HTTP endpoints for running PyTorch and Hugging Face models on Tensorlink.*
 
-Tensorlink exposes an OpenAI-compatible API, so most existing OpenAI clients and SDKs work by chaning the base URL
+Tensorlink exposes an OpenAI-compatible API, so most existing OpenAI clients and SDKs work by changing the base URL
 and model name. This page covers sending requests and managing which models are loaded. For network status and node 
 information endpoints, see [Network Endpoints](network-api.md).
 
@@ -24,9 +24,9 @@ Every example on this page uses `http://localhost:64747`, the default address of
  
 | Setup | Base URL                                                                  | What you need |
 |-------|---------------------------------------------------------------------------|---------------|
-| **Private network** (your own machines) | Your validator's address, e.g. `http://192.168.1.100:64747`               | Run your own validator with `endpoint` enabled. See [Node Setup](nodes.md). |
+| **Private network** (your own machines) | Your validator's address, e.g. `http://192.168.1.100:64747`               | Run your own validator with `endpoint` enabled. See [Nodes](nodes.md#setup-1-master-node-validator). |
 | **Public network, through a seed node** | `https://<seed-node-host>`, e.g. `https://tensorlink.ddns.net/tensorlink` | No local setup. Use a seed node's HTTP endpoint directly. |
-| **Public network, through your own node** | Your node's address, usually `http://localhost:64747`                     | Run a node in public mode, which connects to the network through the seed validators in its config. See [Node Setup](nodes.md). |
+| **Public network, through your own node** | Your node's address, usually `http://localhost:64747`                     | Run a node in public mode, which connects to the network through the seed validators in its config. See [Nodes](nodes.md). |
 
 ---
 
@@ -87,7 +87,7 @@ response = client.chat.completions.create(
 )
 print(response.choices[0].message.content)
 ```
- 
+
 ### Streaming (SSE)
  
 Set `"stream": True` to receive tokens as server-sent events. Each event is a JSON chunk in the OpenAI format, and the stream ends with `data: [DONE]`.
@@ -119,7 +119,7 @@ for line in response.iter_lines():
     delta = json.loads(data)["choices"][0]["delta"]
     print(delta.get("content", ""), end="", flush=True)
 ```
- 
+
 ### Parameters
  
 | Field | Type | Default | Description |
@@ -152,7 +152,7 @@ def chat(payload, base_url="http://localhost:64747", retries=30, delay=10):
         time.sleep(delay)  # model is still loading
     raise TimeoutError("The model did not finish loading in time.")
 ```
- 
+
 ---
  
 ## Responses API
@@ -258,7 +258,7 @@ The `status` field is one of:
  
 ### Check model status
  
-`GET /v1/models/status?model_name=<hf_name>`
+`GET /v1/models/status?model=<hf_name>`
  
 Returns the current status of a model. Pass the name as a query parameter, since model names contain slashes and don't route cleanly as path segments.
  
@@ -267,7 +267,7 @@ import requests
  
 response = requests.get(
     "http://localhost:64747/v1/models/status",
-    params={"model_name": "Qwen/Qwen2.5-7B-Instruct"}
+    params={"model": "Qwen/Qwen2.5-7B-Instruct"}
 )
  
 print(response.json())

@@ -2,16 +2,15 @@
 
 Thank you for your interest in contributing! This guide will help you get started.
 
-## Development Setup
-
-### Prerequisites
+**Prerequisites:**
 - Python 3.10+
-- PyTorch 2.3+
+- Poetry
 - Git
 
 ### Getting Started
 
 1. Fork and clone the repository:
+
 ```bash
 git clone https://github.com/mattjhawken/tensorlink.git
 cd tensorlink
