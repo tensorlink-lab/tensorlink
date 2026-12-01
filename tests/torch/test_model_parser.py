@@ -3,19 +3,38 @@ Test the distribution of models across workers to visually analyze distribution 
 and ensure different distribution techniques are working accordingly
 """
 
-from tensorlink.ml.utils.graphing import ModelParser
+from tensorlink.ml.partition.plan import ModelParser
 from tensorlink.ml.utils.utils import format_memory_size
 import pandas as pd
 
 MODELS = [
     # "Qwen/Qwen2.5-7B-Instruct",
     # "Qwen/Qwen2.5-14B-Instruct",
-    "Qwen/Qwen3-8B",
+    "Qwen/Qwen3-0.6B",
+    # "Qwen/Qwen3-8B",
     # "Qwen/Qwen3-14B",
 ]
 
 # Two workers with a 24GB and 16GB GPU capacity
+
 WORKERS = {
+    '509d89bf56704c67873c328e4f706a705b2fdc1671ebacab1083c9c6d2df650f': {
+        'id': '509d89bf56704c67873c328e4f706a705b2fdc1671ebacab1083c9c6d2df650f',
+        'gpu_memory': 1e9,
+        'total_gpu_memory': 1e9,
+        'role': 'W',
+        'training': False,
+    },
+    '209d89bf56704c67873c328e4f706a705b2fdc1671ebacab1083c9c6d2df650f': {
+        'id': '209d89bf56704c67873c328e4f706a705b2fdc1671ebacab1083c9c6d2df650f',
+        'gpu_memory': 1e9,
+        'total_gpu_memory': 1e9,
+        'role': 'W',
+        'training': False,
+    },
+}
+
+WORKERS2 = {
     '509d89bf56704c67873c328e4f706a705b2fdc1671ebacab1083c9c6d2df650f': {
         'id': '509d89bf56704c67873c328e4f706a705b2fdc1671ebacab1083c9c6d2df650f',
         'gpu_memory': 24e9,
