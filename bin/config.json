@@ -1,12 +1,4 @@
 {
-  "ml": {
-    "trusted": false,
-    "hosted_modules": true,
-    "max_memory_gb": 0,
-    "max_module_gb": 0.5,
-    "benchmark": false,
-    "host_fill": false
-  },
   "node": {
     "type": "worker",
     "mode": "public",
@@ -16,13 +8,13 @@
     "priority_nodes": [],
     "logging": "WARNING"
   },
-  "chain": {
-    "address": "0x1Bc3a15dfFa205AA24F6386D959334ac1BF27336",
-    "mining": false,
-    "mining_script": "path/to/mining.executable",
-    "seed_validators": [
-      ["tensorlink.ddns.net", 38752, "58ef79797cd451e19df4a73fbd9871797f9c6a2995783c7f6fd2406978a2ba2e"]
-    ]
+  "ml": {
+    "trusted": false,
+    "hosted_modules": true,
+    "max_memory_gb": 0,
+    "max_module_gb": 0.5,
+    "benchmark": false,
+    "host_fill": false
   },
   "user": {
     "host_memory_gb": 0,
@@ -33,5 +25,13 @@
     "strategy": "auto",
     "dtype": null,
     "device": null
+  },
+  "chain": {
+    "address": "0x1Bc3a15dfFa205AA24F6386D959334ac1BF27336",
+    "mining": false,
+    "mining_script": "path/to/mining.executable",
+    "seed_validators": [
+      ["tensorlink.ddns.net", 38752, "58ef79797cd451e19df4a73fbd9871797f9c6a2995783c7f6fd2406978a2ba2e"]
+    ]
   }
 }
