@@ -1,235 +1,250 @@
 # Tensorlink Whitepaper
 
-**Version 0.2 - Pre-Release**  
-*Decentralized AI Inference & Training over Peer-to-Peer Networks*
+**Version 0.3 · November 2026**
+*Distributed PyTorch inference and training over pooled hardware, private or public*
+
+> Tensorlink is in active development and pre-1.0. This paper separates what is **implemented today** from what is **planned**. Sections marked *(planned)* describe design intent, not shipped functionality.
 
 ---
 
 ## Abstract
 
-Tensorlink is a decentralized computational platform and Python library that democratizes access to large-scale AI model inference and training. By enabling distributed execution of PyTorch models across consumer hardware through a peer-to-peer network, Tensorlink eliminates the need for costly centralized infrastructure while preserving user privacy and promoting sustainable computing practices. The platform features automated model parsing and distribution, Hugging Face integration, REST APIs for inference, and a built-in incentive mechanism powered by the Smartnodes (SNO) token that rewards contributors for sharing computational resources.
+Tensorlink is a Python library and node network for running PyTorch and Hugging Face models that are too large, or too expensive, for one machine. A model is split into segments that run on different computers, and the developer keeps writing ordinary PyTorch: `DistributedModel` wraps a `torch.nn.Module`, `DistributedOptimizer` handles synchronized training updates, and an OpenAI-compatible HTTP API exposes hosted models to any client.
+
+The same software runs in three deployment modes: **private** (your own machines), **public** (a shared community network where contributors earn rewards), and **hybrid** (a private cluster that overflows to public workers while the first and last parts of the model stay on trusted machines). Public coordination, payments and rewards are handled by the Smartnodes smart-contract layer and its SNO token.
 
 ---
 
 ## 1. Introduction
 
-### 1.1 The Scale Problem
+### 1.1 The scale problem
 
-The prevalence of large language models has fueled an unprecedented demand for computational power. State-of-the-art models like GPT-4, with hundreds of billions of parameters, require large arrays of graphics or tensor processing units for training and operation. Depending on whether we use single or half-precision floating-point arithmetic, such models would require 300-600 gigabytes of memory just to store their weights, let alone train them. 
+Frontier language models have hundreds of billions of parameters. At half precision, storing weights alone takes hundreds of gigabytes, before activations, optimizer state or KV cache. Datacenter accelerators with 80 GB or more of memory cost tens of thousands of dollars each, and a single large model needs several of them. Researchers, small teams and individuals are priced out, and renting capacity from a few cloud providers brings its own costs and dependencies.
 
-The current most powerful accelerator, NVIDIA's A100, has 80GB of memory and costs up to $20,000. Even for basic inference, one would require at least five of these high-end GPUs or a multi-node cluster, making it inaccessible to researchers with limited budgets and most individuals with consumer hardware.
+Splitting a model across machines is the standard answer, but doing it by hand is hard. It means partitioning layers, moving activations, handling shared state such as tied embeddings and attention caches, and keeping training synchronized. Most tooling assumes a homogeneous datacenter cluster with fast interconnects.
 
-Since models of this scale exceed the capacity of a single device, distributed training has become essential. However, setting up distributed models on a cluster of computers requires extensive customization to model workflows for distributing workloads and synchronization. Traditional deployment methods such as cloud services and supercomputer rentals come with substantial costs and centralization risks, making efficient and affordable scaling a significant challenge.
+### 1.2 The centralization problem
 
-### 1.2 The Centralization Problem
+- **Privacy.** Hosted AI services see the prompts and data users send them. Many free services log and analyze inputs.
+- **Access.** Capacity concentrates in a few organizations. Individual developers and researchers can't deploy large open models at reasonable cost.
+- **Lock-in.** Dependence on one provider's APIs and pricing limits flexibility.
+- **Energy.** Compute concentrated in a few facilities strains regional power grids, while a great deal of consumer GPU capacity sits idle.
 
-Beyond cost, existing cloud-based AI services present several critical barriers:
+### 1.3 Pooling consumer hardware
 
-**Privacy Concerns:** Cloud AI services store user data on external servers, creating risks of data breaches and unauthorized data harvesting. All major "free" commercial LLM services log and analyze user inputs, fundamentally compromising privacy. Users surrender control over their sensitive data and intellectual property.
+Hundreds of millions of people own capable GPUs or Apple Silicon machines that are idle most of the day. One such machine is slow and unreliable, but pooled machines can hold models no single one can, and many users can share the same weights. Pipeline-style execution is a natural fit, because it moves modest activations between machines instead of synchronizing full model state.
 
-**Environmental Impact:** Centralized data centers place growing strain on power grids, contributing to unsustainable energy consumption patterns. The concentration of compute power in massive facilities exacerbates regional power demands.
+The tradeoff is latency. Consumer links are slower than datacenter fabrics, so Tensorlink is designed to keep communication to a minimum: few, coarse segment boundaries, resident state on workers, and direct links between them (Section 3).
 
-**Accessibility Gap:** Individual developers, small teams, and researchers lack the resources to deploy cutting-edge AI models, creating a widening divide between AI capabilities and accessibility. Innovation becomes restricted to well-funded organizations.
+### 1.4 The Tensorlink approach
 
-**Vendor Lock-in:** Dependence on specific cloud providers creates technical and economic constraints that limit flexibility and increase long-term costs.
+Tensorlink combines four ideas:
 
-### 1.3 Leveraging Distributed Consumer Hardware
+1. **Native PyTorch surface.** Remote, sharded models behave like local `nn.Module`s.
+2. **Automatic partitioning.** A planner splits any supported model according to the memory each node offers.
+3. **Configurable trust.** The same software runs private, public or hybrid, with the first and last model segments optionally kept on machines you control.
+4. **Incentives for contributors.** On the public network, workers and validators earn rewards for useful compute through Smartnodes.
 
-We can leverage concepts of volunteer computing to distribute the required work among a network of regular PCs. A single PC may be slow and unreliable, but the combined performance of a fleet of PCs can match that of the largest supercomputers. 
+### 1.5 Use cases
 
-The key to obtaining such a network is to incentivize the gaming demographic to offer up their idle compute for rewards. It is estimated that there are approximately 1.855 billion PC gaming users worldwide. According to several PC building websites, most popular desktops are equipped with RTX 2080/2080 Ti or GTX 1080Ti GPUs-devices that are 50–80% as fast as Tesla V100 for deep learning, a popular GPU among researchers. 
-
-As a rough estimate, the combined throughput of 10,000 desktops is 8-15 times that of server pods with 512 V100 GPUs. With the profitability of cryptocurrency mining being much lower than in the past, running Tensorlink presents a promising alternative for those who wish to monetize their compute. At the highest level, running Tensorlink and crypto mining can essentially be seen as the same thing: both are means to earn rewards for computational work.
-
-### 1.4 The Tensorlink Solution
-
-Tensorlink introduces a versatile framework designed to facilitate neural network offloading and acceleration within PyTorch, a leading machine learning framework in Python. Tensorlink offers a straightforward, plug-and-play solution that seamlessly parses and distributes any PyTorch-based neural network model, including transformers utilized in libraries such as Hugging Face.
-
-Through this approach, Tensorlink aims to overcome existing economic and technical barriers by offering an affordable, plug-and-play, decentralized solution that enhances accessibility and ease of use for researchers, businesses, and individuals alike.
-
-**Core Objectives:**
-- **Distribute workloads** across consumer hardware via direct peer-to-peer connections
-- **Preserve privacy** by processing data locally without mandatory centralized storage
-- **Reduce costs** by leveraging idle computational resources
-- **Promote sustainability** through distributed, grid-friendly computing
-- **Maintain familiarity** through seamless PyTorch integration
-
-Users are provided with a model wrapper that handles model distribution and connects them directly to a network of computing power, while maintaining their existing workflows on their own device. This wrapper gives the perception of operating models on a user's own hardware, which reduces complexity, especially for larger models that require hosting across multiple devices.
-
-By incentivizing the contribution of idle computing power through smart contract-based payments and rewards (via Smartnodes), Tensorlink aspires to cultivate a distributed network that competes with the capabilities of supercomputers. This strategy democratizes access to computational resources and serves as a viable alternative to traditional cryptocurrency mining.
-
-### 1.5 Use Cases & Applications
-#### Large Model Inference Without Local Hardware
-- **Scenario:** Developers building applications that require AI capabilities but lack local GPU resources.
-- **Solution:** Run models with zero VRAM requirements through Tensorlink's distributed network. Useful for web services, mobile apps, and server workflows that need on-demand AI inference.
-
-#### Private Inference Setups
-- **Scenario:** Organizations or individuals requiring AI capabilities with strict privacy requirements.
-- **Solution:** Host an LLM on a home PC or private cluster, access it securely from mobile/web apps via API. Tensorlink enables semi-private or fully private AI usage-not entirely private if using public nodes, but still not centralized in one database. Users can specify their own Tensorlink API key from their Worker node, allowing fully private chat with models via their own hardware.
-
-#### Research & Development
-- **Scenario:** Academic researchers training or fine-tuning large language models without institutional GPU clusters.
-- **Solution:** Tensorlink enables researchers to pool resources or access public compute, reducing barriers to cutting-edge research. Particularly useful for low-shot fine-tuning on very large models that exceed single-device capacity.
-
-#### Agentic Workflows
-- **Scenario:** AI-controlled pipelines and multi-step reasoning tasks requiring quick access to various models.
-- **Solution:** Quick API access to models for AI agents, enabling complex workflows without managing infrastructure. Supports chaining multiple model calls and dynamic model selection.
-
-#### Edge AI Deployment
-- **Scenario:** IoT networks requiring distributed inference across edge devices without cloud dependencies.
-- **Solution:** Tensorlink enables coordinated inference across device clusters, keeping data local while leveraging distributed compute power.
-
-#### Monetizing Idle Hardware
-- **Scenario:** GPU owners with idle compute capacity-gamers when not gaming, former mining rigs, or workstations during off-hours.
-- **Solution:** Running Tensorlink workers generates passive income by processing distributed AI workloads. Provides an alternative to cryptocurrency mining with potentially better returns.
+- **Private model hosting.** Serve open models from one machine or a few, behind your own OpenAI-compatible endpoint. One validator is enough to start; add workers as needed.
+- **Models beyond local VRAM.** Run a model larger than any one of your GPUs by pooling several machines, optionally contributing your own memory to the job.
+- **Applications and agents without a per-token cloud bill.** Use the public API or low-cost private infrastructure.
+- **Research and fine-tuning.** Pool resources for experiments on models that exceed single-device capacity, with synchronized training through `DistributedOptimizer`.
+- **Hybrid privacy.** Keep tokenization-side and output-side computation on trusted machines while using public workers for the bulk of the model.
+- **Monetizing idle hardware.** Run a worker and earn rewards for the capacity you contribute.
 
 ---
 
-## 2. Architecture Overview
+## 2. System overview
 
-### 2.1 Core Components
+### 2.1 Developer interfaces
 
-Tensorlink's architecture consists of three primary node types and two developer-facing interfaces:
+| Interface | Purpose |
+|---|---|
+| **`DistributedModel`** | Wraps a PyTorch or Hugging Face model, requests a job, and exposes the distributed model through the standard module interface (`forward`, `generate`, `backward`, `parameters`). It starts a user node automatically, so Python clients need no manual setup. |
+| **`DistributedOptimizer`** | Aggregates gradients and applies synchronized parameter updates across workers during training. |
+| **HTTP API** | OpenAI-compatible chat completions and embeddings, plus model-request and status endpoints, served by validators. |
+| **`config.json`** | One configuration file shared by worker nodes, validator nodes, and the node `DistributedModel` starts. Precedence is explicit arguments, then environment variables, then the file, then defaults. |
 
-#### Developer Interfaces
+### 2.2 Node roles
 
-**DistributedModel:** A wrapper around `torch.nn.Module` that automatically parses and distributes models across the 
-network. Preserves the standard PyTorch interface including `forward()`, `backward()`, and `parameters()`, enabling 
-drop-in replacement in existing codebases. Complimented by the `DistributedOptimizer` which provides synchronized 
-parameter updates across nodes.
+**Workers** hold model segments on GPU (CUDA, Apple Silicon, AMD) and run forward and backward passes. They advertise how much memory they will contribute.
 
-**Rest API:** Tensorlink provides access to free and paid tier inference on open-source models through HTTP.
+**Validators** coordinate jobs. They plan how a model is split, assign segments to workers, route requests, verify job authenticity, and optionally serve the HTTP API. A validator can also host segments itself, up to a memory limit the operator sets. On the public network, validators are collateralized through Smartnodes.
 
-#### Node Types
+**Users** request jobs and exchange data with workers. A user node can also host segments locally, which is how the privacy floor in Section 3.3 is kept on your own machine.
 
-**User Nodes:** Initiate training or inference jobs and coordinate distributed execution. User nodes submit model definitions and manage the workflow while the actual computation happens on worker nodes. Users can operate locally or connect to the public network seamlessly.
+One machine can fill several roles; for example, a single computer can be both validator and worker, or a validator that hosts a model alone.
 
-**Worker Nodes:** Execute computational tasks assigned by users. Workers can be any device with computational resources (GPUs, CPUs) and earn SNO token-based rewards for processing jobs. Workers store critical training data including model updates, input-output tensors, and gradients for verification purposes.
+### 2.3 Deployment modes
 
-**Validator Nodes:** Coordinate job distribution, verify computational integrity, and facilitate secure peer-to-peer connections. Validators maintain network stability, ensure fair reward distribution, and periodically request stored data from workers to verify validity and ensure consistency. Validators must collateralize their nodes with SNO tokens to ensure commitment and accountability.
+| Mode | Description |
+|---|---|
+| **Private** | Your own machines, isolated from the public network. This can be one remote machine or a cluster. Full trust is possible, so custom PyTorch architectures can run. |
+| **Public** | Shared community GPUs coordinated by the Smartnodes network. Workers earn rewards. Public jobs currently support open-source Hugging Face models. |
+| **Hybrid** | A private cluster that overflows to public workers when it needs more capacity. Pre- and post-processing stay on private nodes. |
+| **Local** | Single-machine development and testing without networking. |
 
+### 2.4 Request flow
 
-### 2.2 Network Architecture
-
-Tensorlink operates on a flexible hybrid network model:
-
-**Public Network:** By default, nodes connect through a smart contract-secured peer-to-peer mesh powered by Smartnodes, enabling global resource sharing with token-based incentives. This decentralized architecture allows anyone to contribute or consume compute resources.
-
-**Private Networks:** Organizations can deploy isolated Tensorlink clusters for proprietary workloads while maintaining the same developer interface. Private deployments offer maximum control over data and resources for sensitive applications.
+1. A client sends an API request to a validator, or a Python client submits a job through its user node.
+2. If no job for that model exists, the validator plans the split and assigns segments to workers. Anything it doesn't offload is hosted on the validator.
+3. Workers load their segments and report back. The model becomes `active` when everything is loaded; until then the API reports it as loading.
+4. Requests run through the pipeline, with activations passed from one worker to the next.
+5. The result returns to the client as a single response or a token stream.
 
 ---
 
-## 3. Technical Design
+## 3. Technical design
 
-### 3.1 Scaling Models Over the Internet
+### 3.1 Parallelism strategies
 
-To achieve efficient scaling of neural networks over the internet, Tensorlink leverages several training parallelism techniques:
+Tensorlink draws on three standard techniques.
 
-**Data Parallelism:** A technique that involves splitting the input data into smaller subsets that can be processed simultaneously across multiple devices. Each device receives a copy of the entire model and processes a different subset of the data. Once all devices have computed their results for their respective data shards, the gradients from each node are averaged and synchronized to update the model parameters. This approach is widely used in large-scale training because it is straightforward to implement and scales well across multiple machines.
+- **Data parallelism** replicates the model and splits data across replicas, synchronizing gradients. It needs the full model on each device, which defeats the purpose for very large models.
+- **Model parallelism** places different parts of the model on different devices, so each holds only a portion of the weights.
+- **Pipeline parallelism** builds on model parallelism by splitting the model into stages and overlapping the processing of multiple micro-batches, so stages stay busy.
 
-**Model Parallelism:** Divides a neural network model itself across multiple devices, with each device holding only a portion of the model layers. When data is processed, it moves sequentially through each device as it progresses through different model segments. This approach is beneficial when models are too large to fit entirely on a single device. For example, with a very large neural network, the first few layers might be on one GPU, the next layers on another, and so forth.
-
-**Pipeline Parallelism:** A hybrid approach that combines aspects of model parallelism to reduce latency by dividing the model across devices but also overlaps the execution of multiple data batches. Instead of processing one data batch through all model layers sequentially, the model is split into stages or "pipelines," each handling a portion of the model's layers. Data batches are fed into the pipeline in a staggered fashion, so while one batch is being processed by one stage, the next batch can start processing in a different stage. This overlapping reduces idle time and can significantly speed up training by maximizing throughput.
+Tensorlink's primary strategy is a **pipeline** of contiguous model segments, which suits slow links well: each stage boundary transfers only an activation tensor, not weights or optimizer state.
 
 <p align="center">
   <img src="images/pipeline.png" alt="Pipeline parallelism micro-batching." width="520"/>
 </p>
 <p align="center"><strong>Figure 1:</strong> <em>Pipeline parallelism micro-batching to mitigate latency in distributed learning environments.</em></p>
 
-### 3.2 Model Parsing and Distribution
+### 3.2 Model planning and distribution
 
-Tensorlink provides algorithms for analyzing and parsing neural networks in the context of distributed training. These algorithms take factors such as memory usage, the number of workers/intermediates required in the workflow, and available network resources to optimize the distribution of models across the network.
+Distribution happens in three steps.
 
-**Distribution Process:**
+**Analysis.** The planner inspects the model's structure statically: its module hierarchy, parameter sizes, buffers (such as rotary embedding tables), and tied parameter groups such as shared input and output embeddings. It divides the model into *units*, the smallest pieces it will separate, and keeps tied groups together so shared weights are never split across machines.
 
-1. **Parsing:** The system analyzes the model's computational graph to identify natural partition points (typically between layers or modules). The parser considers memory requirements, computational complexity, and data dependencies.
+**Planning.** Units are assigned in order to workers with a next-fit strategy, filling each worker up to the memory it offers before moving to the next. This keeps segment count and boundary crossings low. Planning does not fail merely because capacity is tight; it leaves at least one unit for workers so a job always has something to distribute.
 
-2. **Allocation:** Based on worker capabilities (memory, compute power) and network topology, the system assigns model segments to optimize performance. The allocation algorithm balances load across workers while minimizing inter-node communication.
+**Execution.** Each segment is built as a standalone module with the state it needs, shipped to its worker, and wired into the pipeline. During inference and training, activations (and in training, gradients) flow between segments.
 
-3. **Communication:** During forward/backward passes, intermediate activations and gradients are transmitted between workers using optimized serialization protocols. Tensorlink employs efficient tensor compression and batching to minimize network overhead.
+A legacy parser based on module-by-module partitioning remains available as a fallback for architectures the pipeline planner does not yet handle.
 
-**Privacy-Oriented Distribution:**
+**Direct worker-to-worker links.** Rather than routing every activation back through a coordinator, consecutive workers establish direct connections authenticated with RSA keys. Validators help set up the connection but are not on the data path for every step.
 
-For users comfortable sharing their data, Tensorlink allows the distribution of full models and datasets to validators. This method minimizes the impact of internet latency, as it involves a limited number of offloaded modules in the pipeline.
+**Resident state for generation.** For autoregressive inference, each worker keeps the KV cache for its own layers resident in memory across steps. A decoding step therefore sends only the new token's activations through the pipeline, not the full context, which is what makes multi-token generation practical over ordinary internet links.
 
-Additionally, models can be distributed in a privacy-oriented approach for those prioritizing data security. By further fragmenting model structures, only a small portion of the model is accessible to any single node. Users can further safeguard their training data by employing **hybrid distributed models**, where a small portion of the model is processed on the user side before the data continues through the pipeline. This effectively obfuscates sensitive model and training data, ensuring a more secure training environment, potentially at the sacrifice of additional training time or computational cost.
+**Streaming.** Token streaming lets clients receive output as it is generated, which hides much of the pipeline's per-step latency.
+
+### 3.3 Privacy-oriented distribution
+
+Public workers can see what is sent to them. Tensorlink gives users a way to bound that exposure by keeping the model's ends on trusted hardware.
+
+- **Host pre-segment.** A user can keep the first units of the model (for example, the embedding layer and early blocks) on their own node, so raw inputs such as text tokens never leave their machine. Workers receive hidden-state activations instead.
+- **Host post-segment.** The final units (for example, the output head) stay local too, so workers never see final outputs or logits.
+- **Host fill.** When the user offers extra memory, the planner extends the local pre- and post-segments inward, alternating front and back, so more of the model runs on trusted hardware. These local units are a privacy floor: the planner never moves them to workers, and always leaves at least one unit for workers.
+- **Validator hosting.** A validator can host part of a model within a memory budget its operator sets, or host a model entirely by itself for single-machine private serving.
 
 <p align="center">
   <img src="images/ML Flow Chart.png" alt="Distributed model architecture." width="520"/>
 </p>
-<p align="center"><strong>Figure 2:</strong> <em>An example illustrating model distribution and parallelization among workers, as well as intermediate computation by the user.</em></p>
+<p align="center"><strong>Figure 2:</strong> <em>A model split across workers, with the first and last segments computed by the user.</em></p>
 
-### 3.3 Proof of Learning (Under Development)
+**What this does and does not protect.** Keeping the model's ends local means a public worker never sees raw inputs, final outputs, or the full set of weights. It does not make intermediate activations meaningless: determined adversaries may be able to recover partial information from hidden states, and the risk falls as more layers are kept on the trusted side. For sensitive workloads, run a private cluster, or use hybrid mode with a generous host budget. Stronger cryptographic protections are discussed under the security roadmap below.
 
-Proof of Learning (PoL) is a foundational concept of Tensorlink, designed to enhance the integrity and reliability of distributed learning. During training processes, worker nodes are responsible for storing critical data related to model updates, input-output tensors, and gradients. Validators are tasked with periodically requesting this data throughout the training process to verify its validity and ensure consistency among worker nodes.
+### 3.4 Training
 
-In Tensorlink's PoL process, efficient, low-cost checks occur within workers handling replica model sections, allowing for rapid validation among workers without incurring significant computational costs. For more comprehensive verification, collateralized validators perform in-depth checks across individual workers and larger model sections to ensure reliability and accuracy of training.
+`DistributedOptimizer` coordinates training across workers. Gradients flow back through the pipeline, and parameter updates are applied on the workers that hold each segment, with synchronization where replicas exist. Training suits private or trusted setups best today, since it moves more data and depends on stable, low-latency links. Fine-tuning large models across a LAN cluster is the recommended path.
 
-**Verification Mechanisms:**
+### 3.5 Verification: Proof of Learning *(planned)*
 
-**Gradient Validation:** Validator nodes compare stored gradient values across worker nodes to ensure alignment and accuracy. Any gradient discrepancies may indicate potential malicious activity, signaling the need for further inspection.
+Public networks need a way to detect workers that return wrong results. Tensorlink's planned approach, Proof of Learning, relies on workers retaining the data needed to audit their work: model updates, input and output tensors, and gradients. Validators request this data periodically and check it with three mechanisms:
 
-**Forward Pass Validation:** Validators assess the output tensors generated during forward passes by comparing them to expected outputs based on provided input tensors. This step is essential to ensure each worker node processes data accurately and produces reliable predictions.
+- **Gradient validation:** comparing stored gradients across workers for consistency.
+- **Forward-pass validation:** recomputing selected outputs from stored inputs.
+- **Cross-validation:** feeding one worker's stored data into another to confirm agreement.
 
-**Cross-Validation:** Validator nodes cross-check data between worker nodes by taking data from one node and using it as input in another. This independent validation ensures consistency across nodes, helping to identify any discrepancies that might impact model accuracy.
+Cheap checks among replica workers provide fast detection; deeper checks by collateralized validators provide stronger guarantees. This system is under development and is not enforced on the network today.
 
-### 3.4 Security & Trust Model
+### 3.6 Security and trust model
 
-**Trusted Mode:** For private networks and known workers, full model weights and data can be shared directly for maximum performance. This mode is suitable for organizational deployments where all participants are authenticated and trusted.
+**Trusted mode (implemented).** In private networks with known workers, full model definitions and weights can be shared directly. This mode is required for custom PyTorch architectures, because running arbitrary user-supplied model code on a machine you don't control is unsafe.
 
-**Untrusted Mode (Under Development):** For public networks, Tensorlink will implement:
-- **Encrypted Computation:** Workers process encrypted model segments without accessing plaintext weights or activations
-- **Zero-Knowledge Proofs:** Verify computational correctness without revealing intermediate results
-- **Differential Privacy:** Protect training data privacy through noise injection mechanisms
-- **Trusted Execution Environments:** Leverage hardware enclaves (Intel SGX, ARM TrustZone) for sensitive computation
+**Untrusted mode (public network).** Today, public jobs are limited to open-source Hugging Face models that don't require gated access, and nodes authenticate to each other through keys registered with the Smartnodes contracts. Custom architectures on public workers wait on a safe serialization mechanism that is not built yet.
+
+**Security roadmap *(planned, research-stage)*.** Options we are evaluating for stronger public-network guarantees include trusted execution environments, zero-knowledge proofs of computation, and differential-privacy techniques for training data. None of these is part of the current release, and their feasibility at LLM scale is an open research question.
 
 ---
 
-## 4. Economic Model & Incentives
+## 4. The Smartnodes layer
 
-### 4.1 The Smartnodes Token (SNO)
+Tensorlink's public network runs on **Smartnodes**, a separate, modular framework for smart-contract-secured peer-to-peer resource sharing. Tensorlink is its first application. The full design is in the Smartnodes whitepaper; the parts Tensorlink depends on are summarized here.
 
-Tensorlink is powered by Smartnodes and its native token, SNO. SNO functions as a vital incentive for encouraging network participation while promoting growth and development.
+- **Contracts on Base.** Smartnodes contracts are deployed on Base, an Ethereum layer 2. They handle node credentials and reputation (`SmartnodesCore`), validator coordination and reward proposals (`SmartnodesCoordinator`), the token and Merkle-proof reward claims (`SmartnodesERC20`), and governance (`SmartnodesDAO`).
+- **Identity.** Every participant holds a key pair linking its off-chain identity to on-chain registration, which is how nodes authenticate each other.
+- **Off-chain work, on-chain settlement.** Validators track jobs and worker contributions off-chain over fixed periods. A randomly selected validator proposes the aggregated results on-chain, the validator set votes, and a proposal that reaches 66% of active validator votes triggers reward distribution.
+- **Validator collateral.** Running a validator requires staking SNO. At testnet launch the requirement is 1,000,000 SNO, subject to governance.
 
-**Token Utility:**
+---
 
-**Payment Medium:** Users pay SNO or ETH to access premium features, guaranteed resources, and custom model deployments. SNO serves as the primary means of payment for Tensorlink and Smartnodes services.
+## 5. Economic model
 
-**Reward Mechanism:** Workers and validators earn SNO and ETH proportional to their contributions. Distribution is determined by factors such as computational power provided, job duration, and the worker's reputation within the network.
+### 5.1 The SNO token
 
-**Collateralization:** Validators must collateralize their nodes with a specified amount of SNO tokens, adding an extra layer of security and trust to the ecosystem. This ensures validator commitment and accountability.
+SNO is the native token of Smartnodes. In Tensorlink it serves three roles:
 
-### 4.2 Reward Distribution
+- **Payment** for jobs that require guaranteed resources, larger models or custom deployments.
+- **Rewards** to workers and validators for the work they contribute.
+- **Collateral** staked by validators, which gives them something to lose if they misbehave.
 
-**Workers earn SNO tokens based on:**
-- Computational intensity (FLOPs, memory usage)
-- Job completion time
-- Quality of service (uptime, latency)
-- Reputation score within the network
+SNO also carries governance weight in the Smartnodes DAO.
 
-**Validators earn fees for:**
-- Job coordination and routing
-- Verification of computational correctness through Proof of Learning
-- Network infrastructure maintenance
-- Facilitating secure peer connections
+### 5.2 Rewards
 
-**Users can:**
-- Access free inference on select models (subject to availability and rate limits)
-- Pay SNO tokens for guaranteed resources and custom models
-- Earn SNO tokens by contributing unused resources as workers
+Rewards are emitted on a schedule rather than only paid by users, which allows the network to pay contributors even while jobs are free.
 
-### 4.3 Pricing Structure & Network Maturity
+- **Cadence.** State updates occur every 8 hours, and each distributes that period's rewards.
+- **Emission.** Rewards begin at 45,000 SNO per state update and fall by 40% roughly every 12 months until they reach a tail emission of 3,360 SNO per update, which corresponds to an annual inflation that starts around 2% and keeps declining.
+- **Genesis.** The initial distribution allocates 1,000,000 SNO to each of three genesis validators.
+- **Claiming.** Rewards are claimed through Merkle proofs submitted with Coordinator state updates. Rewards emitted during testnet are claimable on mainnet after production launch.
 
-To foster user engagement and research, jobs within the Tensorlink network will initially commence without requiring payment as part of an onboarding and incentivization strategy to attract users. This free tier provides access to a rotating selection of popular models for public inference with no cost.
+**Workers** are rewarded according to the work they contribute: compute and memory provided, job duration and completion, and service quality such as uptime and latency, weighted by reputation. **Validators** are rewarded for coordination, routing, verification and maintaining the network.
 
-However, as the network matures and scales, a gradual transition will occur, necessitating payments for certain types of jobs to sustain network operation. The paid tier will offer:
-- Guaranteed resource allocation
-- Access to larger models
-- Custom deployments
-- Priority job scheduling
+*Reward weighting is tuned during testnet and will change as measurement and verification mature.*
 
-**Dynamic Pricing:** Resource pricing will be based on:
-- Model size and computational requirements
-- Requested latency guarantees
-- Network utilization and demand
-- Worker availability and reputation
+### 5.3 Pricing and network maturity
+
+To build usage, public jobs start free, with rate limits and a rotating set of popular models. As the network matures, paid tiers are planned to cover guaranteed capacity, larger models, custom deployments and priority scheduling, with pricing tied to model size, latency requirements, utilization and worker availability. Because emissions continue independently of job volume, contributors are paid through the transition. The Smartnodes design directs rewards toward networks that generate real demand.
+
+---
+
+## 6. Limitations and risks
+
+- **Latency and bandwidth.** Internet links dominate execution time for distributed models. Wired connections and low-latency networks matter; training over WAN is slow. Private LAN clusters perform best.
+- **Capacity.** The public network has limited capacity today. Large models can fail to find enough workers.
+- **Model support.** The pipeline planner covers a growing set of Hugging Face architectures, with a legacy fallback for others. Public custom architectures are not supported.
+- **Activation privacy.** Host pre/post segments bound exposure but do not make hidden states unreadable (Section 3.3).
+- **Verification.** Proof of Learning is not yet enforced, so public results currently rely on reputation and sampling rather than complete verification.
+- **Economic parameters.** Collateral, emissions and reward weighting are testnet values that may change through governance.
+- **Maturity.** This is pre-1.0 software; expect bugs and performance variation.
+
+---
+
+## 7. Roadmap
+
+| Area | Direction |
+|---|---|
+| **Pipeline** | Broader architecture coverage, better handling of sliding-window and other cache-dependent models, throughput tuning for heterogeneous workers |
+| **Training** | More robust fault tolerance and recovery for long jobs |
+| **Verification** | Proof of Learning checks enforced by validators |
+| **Public security** | Safe serialization for custom models; evaluation of trusted execution and cryptographic approaches |
+| **Network** | Mainnet launch for Smartnodes, expanded validator set, richer reputation signals |
+| **Usability** | Continued consolidation around one `config.json` and the three paths: API, `DistributedModel`, and running your own nodes |
+
+---
+
+## 8. Conclusion
+
+Tensorlink aims to make large models usable on hardware people already own, behind interfaces developers already know. It combines a PyTorch-native wrapper, an automatic pipeline planner, configurable trust from fully private to public, and a token-backed network for contributors. The core inference path, private clusters and hybrid hosting exist today; verification and stronger public-network security are the main work ahead.
+
+---
+
+## Further reading
+
+- Documentation and quickstarts: see the Tensorlink docs (API, PyTorch Integration, Nodes, Configuration).
+- Smartnodes whitepaper: contract design, validator voting and tokenomics.
