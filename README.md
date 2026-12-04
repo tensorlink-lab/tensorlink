@@ -27,32 +27,26 @@
 
 ## What is Tensorlink?
 
-Tensorlink is a Python library and node network for running PyTorch and Hugging Face models on hardware you choose.
-It allows you to access open-source peer-to-peer AI services, or turn your home computer(s) into your own private AI 
-service that your laptop, phone and apps can use remotely, with your data staying on your machines.
+Tensorlink is a software for running AI models with PyTorch and Hugging Face. It provides a network framework for 
+connecting to prviate and public hardware. This allows you to access open-source LLM services, or turn your home 
+computer(s) into your own private AI service that your apps can use remotely, with your data staying on your machines.
 
-Models too large for a single computer are automatically split into segments and run across several, so you can pool 
-the memory of machines you own, or tap into community GPUs, to run models none of them could hold alone. In Python, 
-`DistributedModel` wraps a PyTorch or Hugging Face model and behaves like a normal `torch.nn.Module`, for inference 
-and for training. An OpenAI-compatible HTTP API serves the same models to any app or device, with no GPU or Python needed on the client.
-
-Choose where your data goes:
-
-- **Private:** your own machines, isolated from the public network. This can be a single computer you reach remotely,
-  or a cluster of several.
-- **Public:** shared community GPUs, with rewards for the people who contribute them.
-- **Hybrid** *(in development)*: a private cluster that overflows to public workers, with the start and end of the model
-  kept on your own machine.
+On top of this, Tensorlink provides the means to automatically split large models into segments that can be run across 
+several computers, so you can pool the memory of machines you own, or tap into the pool of community GPUs. In Python, 
+`DistributedModel` wraps a PyTorch or Hugging Face model and behaves like a normal `torch.nn.Module`, handling 
+distributed model setup and execution behind the scenes. An OpenAI-compatible HTTP API can be enabled to serves the 
+same models to any app or device.
 
 ### Key Features
 
 - **Run Large Models** - Automatic model splitting across the memory of every machine you pool, mixing GPU sizes and platforms (CUDA, Apple Silicon)
 - **Native PyTorch & REST API** - Use models directly in Python or through OpenAI-compatible HTTP endpoints
-- **One Computer Is Enough** - A private master node runs models on its own hardware, and workers are optional
-- **Streaming Generation** - Token-by-token streaming for real-time responses
-- **Privacy Controls** - Route queries exclusively to your own hardware, and keep parts of a model on your own machine
+- **Privacy Controls** - Choose where your models run. 
+  - **Private:** Route queries exclusively to your own machines. This can be a single computer you reach remotely, or a cluster of several. 
+  - **Public:** shared community GPUs, with rewards for the people who contribute them. 
+  - **Hybrid (in development):** a private cluster that overflows to public workers, with the start and end of the model kept on your own machine.
 - **Distributed Training** - Fine-tune across machines with `DistributedOptimizer`
-- **Earn Rewards** - Contribute GPU resources to the public network and get compensated
+- **Earn Rewards (testnet)** - Contribute GPU resources to the public network and get compensated
 
 > **Early Access:** Tensorlink is under active development. APIs and internals may evolve.
 > [Join our Discord](https://discord.gg/aCW2kTNzJ2) for updates, support, and roadmap discussions.

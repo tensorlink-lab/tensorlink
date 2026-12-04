@@ -1,0 +1,43 @@
+TENSORLINK NODE SETUP
+===============
+
+This folder runs a Tensorlink node. Use it to serve models remotely from your
+own hardware, or to connect to the public network and contribute to public
+jobs and earn rewards.
+
+Requires: Linux or macOS (Windows through WSL) and Python 3.10+
+
+
+QUICK START
+  1. Edit config.json (see "CHOOSE A CONFIG" below).
+  2. Run:   ./run-node.sh
+  3. Stop with Ctrl+C.
+
+
+CHOOSE A CONFIG
+  Run models on your own computer (validator node)
+    "node": { "type": "validator", "mode": "private", "endpoint": true }
+    A private master node runs models on this computer by default. Reach it
+    from this machine at http://localhost:64747, or from other devices by also
+    setting "endpoint_url": "0.0.0.0" (firewall the port first).
+
+  Add a computer to your own setup (private worker)
+    "node": { "type": "worker", "mode": "private" }
+    Then list this worker's IP and port under "priority_nodes" in your master
+    node's config.json.
+
+  Run a public worker
+    The default config.json. Set "chain" -> "address" to your wallet address.
+    Never put a private key in this file.
+
+
+MORE INFORMATION
+  Step-by-step setup for every case:
+    https://github.com/tensorlink-lab/tensorlink/blob/main/docs/use-tensorlink/node-quickstart.md
+
+  Every config.json setting:
+    https://github.com/tensorlink-lab/tensorlink/blob/main/docs/use-tensorlink/configuration.md
+
+  Help and community:
+    Discord: https://discord.gg/aCW2kTNzJ2
+    Issues:  https://github.com/tensorlink-lab/tensorlink/issues

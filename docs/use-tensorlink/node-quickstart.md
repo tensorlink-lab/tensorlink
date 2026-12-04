@@ -47,10 +47,11 @@ If `nvidia-smi` fails, install the drivers from [NVIDIA CUDA Downloads](https://
 
 ## Step 2: Download the node package
 
-Download the latest `tensorlink-node` archive for your platform from the [GitHub releases page](https://github.com/tensorlink-lab/tensorlink/releases). Once downloaded, extract the file. From the command line (replace `v0.X.X` with the version you downloaded):
+Download the latest `tensorlink-node` archive from the [GitHub releases page](https://github.com/tensorlink-lab/tensorlink/releases). The same archive works on Linux and macOS. Once downloaded, extract the file. 
+If you're using the command line (replace `0.X.X` with the version you downloaded):
 
 ```bash
-tar -xvf tensorlink-node-linux.v0.X.X.tar.gz && cd tensorlink-node
+tar -xzf tensorlink-node-v0.X.X.tar.gz && cd tensorlink-node
 ```
 
 ## Step 3: Configure your node
