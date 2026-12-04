@@ -41,18 +41,37 @@ jobs:
     - name: Build wheel + sdist
       run: poetry build
 
+    # Built and checked before publishing, because a PyPI version can't be re-uploaded
+    - name: Build tensorlink node artifact
+      run: |
+        VERSION=${GITHUB_REF_NAME#v}
+        PKG=release/tensorlink-node
+
+        # Flat layout: the contents of bin/ sit directly in tensorlink-node/
+        mkdir -p "$PKG"
+        cp -r bin/. "$PKG"/
+
+        # Drop local junk that may have been committed or left in bin/
+        find "$PKG" -type d \( -name '__pycache__' -o -name '.venv' \) -prune -exec rm -rf {} +
+        find "$PKG" -name '.DS_Store' -delete
+
+        chmod +x "$PKG/run-node.sh"
+
+        for f in run-node.sh run_node.py config.json help.txt; do
+          if [ ! -f "$PKG/$f" ]; then
+            echo "Node package is missing $f"
+            exit 1
+          fi
+        done
+
+        tar -czf "release/tensorlink-node-v${VERSION}.tar.gz" -C release tensorlink-node
+        echo "Node package contents:"
+        tar -tzf "release/tensorlink-node-v${VERSION}.tar.gz"
+
     - name: Publish to PyPI
       env:
         POETRY_PYPI_TOKEN_PYPI: ${{ secrets.PYPI_API_TOKEN }}
       run: poetry publish --no-interaction
-
-    - name: Build tensorlink node artifact
-      run: |
-        VERSION=${GITHUB_REF_NAME#v}
-        mkdir -p release/tensorlink-node
-        cp -r bin release/tensorlink-node/
-        cp README.md release/tensorlink-node/ || true
-        tar -czf release/tensorlink-node-v${VERSION}.tar.gz -C release tensorlink-node
 
     - name: Create GitHub Release
       uses: softprops/action-gh-release@v2
