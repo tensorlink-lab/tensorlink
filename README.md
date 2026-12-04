@@ -41,10 +41,12 @@ same models to any app or device.
 
 - **Run Large Models** - Automatic model splitting across the memory of every machine you pool, mixing GPU sizes and platforms (CUDA, Apple Silicon)
 - **Native PyTorch & REST API** - Use models directly in Python or through OpenAI-compatible HTTP endpoints
-- **Streaming Generation** - Token-by-token streaming for real-time responses
-- **Privacy Controls** - Route queries exclusively to your own hardware
+- **Privacy Controls** - Choose where your models run. 
+  - **Private:** Route queries exclusively to your own machines. This can be a single computer you reach remotely, or a cluster of several. 
+  - **Public:** shared community GPUs, with rewards for the people who contribute them. 
+  - **Hybrid (in development):** a private cluster that overflows to public workers, with the start and end of the model kept on your own machine.
 - **Distributed Training** - Fine-tune across machines with `DistributedOptimizer`
-- **Earn Rewards (in development)** - Contribute GPU resources to the public network and get compensated
+- **Earn Rewards (testnet)** - Contribute GPU resources to the public network and get compensated
 
 > **Early Access:** Tensorlink is under active development. APIs and internals may evolve.
 > [Join our Discord](https://discord.gg/aCW2kTNzJ2) for updates, support, and roadmap discussions.
