@@ -499,8 +499,49 @@ class DistributedValidator(DistributedWorker):
                 post_n = int(job_data.get("host_post_units", 0) or 0)
                 privacy = bool(pre_n or post_n)
 
+                # Host the whole model here if it fits. A public validator only does this
+                # when the model takes at most 10% of its memory, so it can keep serving
+                # other models.
+                if hosted and not privacy and host_memory_budget > 0:
+                    total_memory = get_gpu_memory()
+                    if self._max_memory_bytes > 0:
+                        total_memory = min(total_memory, self._max_memory_bytes)
+
+                    is_public = bool(
+                        getattr(getattr(self.node, "config", None), "on_chain", False)
+                    )
+                    limit = (
+                        min(host_memory_budget, int(total_memory * 0.10))
+                        if is_public
+                        else host_memory_budget
+                    )
+
+                    if limit > 0:
+                        whole = parser.create_distributed_config(
+                            model_name,
+                            **{
+                                **kwargs,
+                                "workers": {},
+                                "host_max_memory_bytes": limit,
+                                "host_max_module_bytes": limit,
+                            },
+                        )
+                        if (
+                            whole.get("success")
+                            and whole.get("config")
+                            and not any(
+                                "offloaded" in v.get("type", "")
+                                for v in whole["config"].values()
+                            )
+                        ):
+                            distribution = whole
+
                 # Preferred: chained pipeline segments (inference only)
-                if strategy in ("auto", "pipeline") and not kwargs["training"]:
+                if (
+                    distribution is None
+                    and strategy in ("auto", "pipeline")
+                    and not kwargs["training"]
+                ):
                     distribution = ModelPartitioner().create_pipeline_config_for_name(
                         model_name,
                         workers,
@@ -526,7 +567,7 @@ class DistributedValidator(DistributedWorker):
                             # Do not fall back: the requested guarantee would be lost
                             return {}
                         distribution = None
-                elif privacy:
+                elif distribution is None and privacy:
                     return {}
 
                 if distribution is None:
@@ -562,7 +603,7 @@ class DistributedValidator(DistributedWorker):
         if (
             len(distribution["config"]) == 0
             or offloaded_count
-            > 6  # TODO This limit on number of distributions is not ideal
+            > 5  # TODO This limit on number of distributions is not ideal
             or not distribution["success"]
         ):
             worker_memory = {
