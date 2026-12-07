@@ -1,6 +1,6 @@
 [tool.poetry]
 name = "tensorlink"
-version = "0.4.0.post1"
+version = "0.4.0.post2"
 description = "Tensorlink is a decentralized Python library for distributed PyTorch models, providing easy Hugging Face API access and enabling users to share compute resources across a global network."
 authors = [
     "Tensorlink Lab <smartnodes-lab@proton.me>",
@@ -45,6 +45,7 @@ torchviz = "^0.0.2"
 multiprocess = "^0.70"
 pydantic = "^2.9"
 sentence-transformers = "^6.2.0"
+httpx = "^0.29.0"
 
 [tool.poetry.group.dev.dependencies]
 pytest = ">=7.4.4,<10.0.0"
